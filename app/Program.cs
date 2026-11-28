@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Newtonsoft.Json;
 using Unbreakable.Data;
 using Unbreakable.Models;
@@ -10,6 +12,25 @@ builder.Services.AddDbContext<UnbreakableContext>(options =>
 
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+
+// Wie ben je? Dat staat in het access token van Keycloak. De API controleert het token.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        // Metadata en publieke sleutels intern ophalen, rechtstreeks bij de container van Keycloak.
+        options.MetadataAddress = "http://keycloak:8080/auth/realms/unbreakable/.well-known/openid-configuration";
+        options.RequireHttpsMetadata = false;
+        // Claimnamen houden zoals in het token, bv. preferred_username.
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = "https://g12.ipv6.thelastgym.be/auth/realms/unbreakable",
+            ValidAudience = "unbreakable-api",
+            ValidAlgorithms = new[] { SecurityAlgorithms.RsaSha256 },
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+    });
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
@@ -42,10 +63,13 @@ app.UseCors();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapGet("/health", () => "ok");
 
-// De API. Wie je bent, staat voorlopig in de header X-User.
-var api = app.MapGroup("/api");
+// De API. Enkel met een geldig access token.
+var api = app.MapGroup("/api").RequireAuthorization();
 
 api.MapGet("/users", async (UnbreakableContext db) =>
 {
@@ -97,11 +121,8 @@ api.MapGet("/messages/{id:int}", async (int id, UnbreakableContext db) =>
 
 api.MapPost("/messages", async (Message message, HttpRequest request, UnbreakableContext db) =>
 {
-    // Geen afzender meegegeven? Dan nemen we wie je bent.
-    if (string.IsNullOrEmpty(message.Sender))
-    {
-        message.Sender = CurrentUser(request);
-    }
+    // De afzender ben jij, volgens het token. Wat in de body staat, telt niet.
+    message.Sender = CurrentUser(request);
 
     message.Id = 0;
     message.SentAt = DateTime.UtcNow;
@@ -129,5 +150,5 @@ app.Run();
 
 static string CurrentUser(HttpRequest request)
 {
-    return request.Headers["X-User"].ToString();
+    return request.HttpContext.User.FindFirst("preferred_username")?.Value ?? "";
 }

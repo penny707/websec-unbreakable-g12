@@ -1,6 +1,7 @@
 // De schermen van Unbreakable. Navigeren gebeurt met het deel na # in de URL.
 
-import { api, currentUser, setUser } from './api.js';
+import { api } from './api.js';
+import { login, logout, currentUser } from './auth.js';
 import { normalize, cleanKey, encrypt, decrypt, sign, verifyMac } from './crypto.js';
 
 const app = document.getElementById('app');
@@ -23,40 +24,20 @@ function formatDate(value) {
 function showWho() {
     const user = currentUser();
     document.getElementById('who').innerHTML = user
-        ? `Je bent <strong>${escapeHtml(user)}</strong> (<a href="#/">wisselen</a>)`
+        ? `Je bent <strong>${escapeHtml(user)}</strong> (<a href="#/uitloggen">uitloggen</a>)`
         : '';
 }
 
-// ------------------------------------------------------------------ naam kiezen
+// ------------------------------------------------------------------ start
 
-function renderLogin() {
-    const user = currentUser();
+function renderHome() {
     app.innerHTML = `
         <div class="text-center mb-5">
             <h1 class="display-4">Unbreakable</h1>
             <p class="lead">Berichten die niemand anders kan lezen. Dat is toch de bedoeling.</p>
-        </div>
-        <div class="row justify-content-center">
-            <div class="col-md-5">
-                ${user ? `<p>Je gebruikt Unbreakable als <strong>${escapeHtml(user)}</strong>.
-                          <a href="#/inbox">Naar je inbox</a></p>
-                          <p>Iemand anders? Vul hieronder een andere naam in.</p>` : ''}
-                <form id="login">
-                    <div class="form-group">
-                        <label for="name">Wie ben je?</label>
-                        <input id="name" class="form-control" placeholder="bijvoorbeeld Anna"
-                               required minlength="2" maxlength="40" />
-                    </div>
-                    <button type="submit" class="btn btn-primary">Verder</button>
-                </form>
-            </div>
+            <p>Je bent ingelogd als <strong>${escapeHtml(currentUser())}</strong>.
+               <a href="#/inbox">Naar je inbox</a></p>
         </div>`;
-
-    document.getElementById('login').addEventListener('submit', (event) => {
-        event.preventDefault();
-        setUser(document.getElementById('name').value.trim());
-        location.hash = '#/inbox';
-    });
 }
 
 // ------------------------------------------------------------------ inbox
@@ -268,14 +249,13 @@ async function route() {
 
     try {
         if (path === '/' || path === '') {
-            return renderLogin();
+            return renderHome();
         }
         if (path === '/over') {
             return renderAbout();
         }
-        if (!currentUser()) {
-            location.hash = '#/';
-            return;
+        if (path === '/uitloggen') {
+            return await logout();
         }
         if (path === '/inbox') {
             return await renderInbox(params);
@@ -292,6 +272,9 @@ async function route() {
         app.innerHTML = `<div class="alert alert-danger">Er liep iets mis: ${escapeHtml(error.message)}</div>`;
     }
 }
+
+// Eerst inloggen via Keycloak, pas daarna de schermen tonen.
+await login();
 
 window.addEventListener('hashchange', route);
 route();

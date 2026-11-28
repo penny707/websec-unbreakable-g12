@@ -1,17 +1,9 @@
 // Praat met de API. Alles wat de SPA weet, komt van hier.
 
-const USER_KEY = 'unbreakable_user';
-
-export function currentUser() {
-    return localStorage.getItem(USER_KEY);
-}
-
-export function setUser(name) {
-    localStorage.setItem(USER_KEY, name);
-}
+import { accessToken } from './auth.js';
 
 async function call(method, path, body) {
-    const headers = { 'X-User': currentUser() || '' };
+    const headers = { Authorization: 'Bearer ' + await accessToken() };
     const options = { method, headers };
 
     if (body !== undefined) {

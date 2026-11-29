@@ -8,8 +8,6 @@ services:
       SERVER_NAME: "g12.ipv6.thelastgym.be"
       SERVICE_UI: "no"
       USE_IPV6: "yes"
-      CUSTOM_CONF_MODSEC_xuser: |
-        SecRule REQUEST_HEADERS:X-User "!@rx ^[A-Za-z0-9._ -]{1,40}$$" "id:1000001,phase:1,deny,status:403,log,msg:'Ongeldige X-User header (virtuele patch SQLi)'"
       AUTO_LETS_ENCRYPT: "yes"
       USE_LETS_ENCRYPT_STAGING: "no"
       USE_REVERSE_PROXY: "yes"
@@ -33,8 +31,13 @@ services:
     build: ./app
     environment:
       ConnectionStrings__Unbreakable: "Host=db;Port=5432;Database=unbreakable;Username=unbreakable;Password=${POSTGRES_PASSWORD}"
+      OpenFga__ApiUrl: http://openfga:8080
+      OpenFga__StoreId: 01M8HYYBG46VECM9XPM4GCXS16
+      OpenFga__ModelId: 01M8HYYBGAQQVTQ69BK0EVBMXD
+      OpenFga__ApiToken: ${FGA_PRESHARED_KEY}
     depends_on:
       - db
+      - openfga
     networks: [app, data]
     restart: unless-stopped
 
@@ -87,6 +90,48 @@ services:
           cpus: "1.5"
           memory: 1536M
 
+  openfga-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: openfga
+      POSTGRES_USER: openfga
+      POSTGRES_PASSWORD: ${FGA_DB_PASSWORD}
+    volumes:
+      - fgadbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openfga -d openfga"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [data]
+    restart: unless-stopped
+
+  openfga-migrate:
+    image: openfga/openfga:v1.19.0
+    command: migrate
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://openfga:${FGA_DB_PASSWORD}@openfga-db:5432/openfga?sslmode=disable
+    depends_on:
+      openfga-db:
+        condition: service_healthy
+    networks: [data]
+
+  openfga:
+    image: openfga/openfga:v1.19.0
+    command: run
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://openfga:${FGA_DB_PASSWORD}@openfga-db:5432/openfga?sslmode=disable
+      OPENFGA_AUTHN_METHOD: preshared
+      OPENFGA_AUTHN_PRESHARED_KEYS: ${FGA_PRESHARED_KEY}
+      OPENFGA_PLAYGROUND_ENABLED: "false"
+    depends_on:
+      openfga-migrate:
+        condition: service_completed_successfully
+    networks: [app, data]
+    restart: unless-stopped
+
 networks:
   dmz:
     enable_ipv6: true
@@ -98,3 +143,4 @@ volumes:
   dbdata:
   bw-data:
   kcdbdata:
+  fgadbdata:

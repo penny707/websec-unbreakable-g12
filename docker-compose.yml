@@ -8,8 +8,6 @@ services:
       SERVER_NAME: "g12.ipv6.thelastgym.be"
       SERVICE_UI: "no"
       USE_IPV6: "yes"
-      CUSTOM_CONF_MODSEC_xuser: |
-        SecRule REQUEST_HEADERS:X-User "!@rx ^[A-Za-z0-9._ -]{1,40}$$" "id:1000001,phase:1,deny,status:403,log,msg:'Ongeldige X-User header (virtuele patch SQLi)'"
       AUTO_LETS_ENCRYPT: "yes"
       USE_LETS_ENCRYPT_STAGING: "no"
       USE_REVERSE_PROXY: "yes"
@@ -33,8 +31,13 @@ services:
     build: ./app
     environment:
       ConnectionStrings__Unbreakable: "Host=db;Port=5432;Database=unbreakable;Username=unbreakable;Password=${POSTGRES_PASSWORD}"
+      OpenFga__ApiUrl: http://openfga:8080
+      OpenFga__StoreId: 01M8HYYBG46VECM9XPM4GCXS16
+      OpenFga__ModelId: 01M8HYYBGAQQVTQ69BK0EVBMXD
+      OpenFga__ApiToken: ${FGA_PRESHARED_KEY}
     depends_on:
       - db
+      - openfga
     networks: [app, data]
     restart: unless-stopped
 

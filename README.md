@@ -47,13 +47,12 @@ docs/threat-model.md        basis threat model van de starter app
 | GET | `/health` | leeft de app? |
 | GET | `/api/users` | alle gekende namen |
 | GET | `/api/messages` | je inbox, optioneel `?from=<naam>` |
-| GET | `/api/messages/search?q=<tekst>` | zoeken in je inbox |
 | GET | `/api/messages/{id}` | één bericht |
 | POST | `/api/messages` | bericht versturen |
 | DELETE | `/api/messages/{id}` | bericht verwijderen |
 | GET | `/api/messages/export` | je inbox als JSON |
 
-Wie je bent, stuurt de SPA mee in de header `X-User`.
+Wie je bent, staat in het access token van Keycloak (`Authorization: Bearer`). Wat je mag, beslist OpenFGA.
 
 Technologie: ASP.NET Core minimal API op .NET 10, Entity Framework Core met PostgreSQL 17, en vanilla JavaScript met Bootstrap, zonder build stap.
 

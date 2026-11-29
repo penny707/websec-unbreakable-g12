@@ -19,6 +19,7 @@ services:
       LIMIT_REQ_URL_1: "^/auth/"
       LIMIT_REQ_RATE_1: "10r/s"
       COOKIE_FLAGS_1: "KEYCLOAK_SESSION Secure"
+      ALLOWED_METHODS: "GET|POST|HEAD|DELETE"
       CUSTOM_CONF_SERVER_HTTP_kcblock: |
         location /auth/admin { return 403; }
         location /auth/realms/master/ { return 403; }
